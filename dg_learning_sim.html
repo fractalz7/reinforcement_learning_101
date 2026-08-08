@@ -1,0 +1,804 @@
+<div id="dg-app">
+<style>
+  #dg-app {
+    --bg: #0b0f14;
+    --panel: #10161d;
+    --panel-2: #0d1319;
+    --line: #1f2b35;
+    --amber: #f2c14e;
+    --amber-dim: #7a6229;
+    --cyan: #5eead4;
+    --coral: #ff6b5b;
+    --ink: #d9e2ea;
+    --ink-dim: #7d8b98;
+    --mono: "IBM Plex Mono", "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Source Serif Pro", serif;
+    font-family: var(--serif);
+    color: var(--ink);
+    background: radial-gradient(1200px 600px at 15% -10%, #14202a 0%, var(--bg) 55%);
+    border-radius: 14px;
+    padding: 20px 22px 16px;
+    box-sizing: border-box;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  #dg-app * { box-sizing: border-box; }
+  #dg-app .hdr {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 20px;
+    flex-wrap: wrap; gap: 10px;
+  }
+  #dg-app .hdr .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; color: var(--amber);
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  #dg-app .hdr h1 {
+    font-family: var(--serif); font-weight: 600; font-style: italic; font-size: 27px; margin: 0;
+    color: #f3ede2; letter-spacing: 0.2px;
+  }
+  #dg-app .hdr .byline {
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); text-align: right; line-height: 1.6;
+  }
+  #dg-app .layout {
+    display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 880px) { #dg-app .layout { grid-template-columns: 1fr; } }
+
+  /* ---- grid panel ---- */
+  #dg-app .grid-panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px;
+    position: relative;
+  }
+  #dg-app .grid-caption {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-dim); margin-bottom: 12px;
+    display: flex; justify-content: space-between; letter-spacing: 0.04em;
+  }
+  #dg-app .grid-caption span.tag { color: var(--amber); }
+  #dg-app .stage { position: relative; width: 340px; height: 340px; margin: 0 auto; }
+  #dg-app .grid10 {
+    display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr);
+    width: 340px; height: 340px; gap: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+  }
+  #dg-app .cell {
+    position: relative; background: var(--panel-2); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background-color 240ms ease;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  }
+  #dg-app .cell:hover { outline: 1px solid var(--amber-dim); outline-offset: -1px; }
+  #dg-app .cell .arrow { font-size: 15px; color: #fff; opacity: 0.55; pointer-events: none; font-family: var(--mono); text-shadow: 0 1px 3px rgba(0,0,0,0.65); }
+  #dg-app .cell.goal { background: #0f2a26 !important; }
+  #dg-app .cell.goal .arrow { display: none; }
+  #dg-app .cell.goal::after {
+    content: "◆"; color: var(--cyan); font-size: 15px; text-shadow: 0 0 10px rgba(94,234,212,0.7);
+  }
+  #dg-app .cell .dgval { position: absolute; top: 3px; left: 4px; font-family: var(--mono); font-size: 8.5px; color: rgba(255,255,255,0.85); letter-spacing: -0.02em; text-shadow: 0 1px 3px rgba(0,0,0,0.75); }
+  #dg-app .cell.current { outline: 2px solid var(--coral); outline-offset: -2px; }
+
+  #dg-app .overlay-svg { position: absolute; top: 18px; left: 18px; width: 340px; height: 340px; pointer-events: none; z-index: 4; }
+  #dg-app .stage-dim {
+    position: absolute; inset: 0; background: rgba(4,6,9,0); transition: background 180ms ease;
+    pointer-events: none; z-index: 12; border-radius: 4px;
+  }
+  #dg-app .stage-dim.show { background: rgba(4,6,9,0.62); }
+  #dg-app .prob-overlay {
+    position: absolute; width: 148px; height: 148px; z-index: 20;
+    background: linear-gradient(180deg, #141b23, #0e141a);
+    border: 1px solid var(--amber-dim); border-radius: 14px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(242,193,78,0.12);
+    opacity: 0; transform: scale(0.82); transition: opacity 170ms ease, transform 170ms ease;
+    pointer-events: none;
+  }
+  #dg-app .prob-overlay.show { opacity: 1; transform: scale(1); }
+  #dg-app .po-grid {
+    display: grid; width: 100%; height: 100%; padding: 10px; gap: 4px;
+    grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr;
+    grid-template-areas: ". n ." "w c e" ". s .";
+  }
+  #dg-app .po-cell {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 8px; font-family: var(--mono); background: rgba(242,193,78,0.1);
+    border: 1px solid rgba(242,193,78,0.2); transition: all 160ms ease;
+  }
+  #dg-app .po-n { grid-area: n; } #dg-app .po-s { grid-area: s; }
+  #dg-app .po-e { grid-area: e; } #dg-app .po-w { grid-area: w; }
+  #dg-app .po-center {
+    grid-area: c; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 16px; color: var(--ink-dim); line-height: 1.1;
+  }
+  #dg-app .po-center .po-clabel { font-size: 6.5px; color: var(--ink-dim); letter-spacing: 0.05em; margin-top: 1px; }
+  #dg-app .po-arrow { font-size: 11px; line-height: 1; }
+  #dg-app .po-dg { font-size: 10.5px; font-weight: 600; margin-top: 2px; color: var(--amber); }
+  #dg-app .po-pct { font-size: 7.5px; margin-top: 1px; letter-spacing: 0.02em; color: var(--ink-dim); }
+
+  #dg-app .calc-overlay {
+    position: absolute; width: 300px; z-index: 21; padding: 10px 13px;
+    background: linear-gradient(180deg, #141b23, #0e141a);
+    border: 1px solid var(--amber-dim); border-radius: 12px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(242,193,78,0.12);
+    opacity: 0; transform: translateY(-6px); transition: opacity 170ms ease, transform 170ms ease;
+    pointer-events: none; font-family: var(--mono);
+  }
+  #dg-app .calc-overlay.show { opacity: 1; transform: translateY(0); }
+  #dg-app .calc-line { white-space: normal; word-break: break-word; }
+  #dg-app .calc-formula { font-size: 10.5px; color: var(--ink-dim); margin-bottom: 7px; letter-spacing: 0.01em; }
+  #dg-app .calc-sub { font-size: 11.5px; color: var(--ink); margin-bottom: 6px; }
+  #dg-app .calc-result { font-size: 13px; color: var(--amber); font-weight: 600; }
+  #dg-app .calc-result .arrow-up { color: var(--coral); }
+  #dg-app .calc-result .arrow-down { color: var(--cyan); }
+  #dg-app .agent {
+    position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #bdfff3, var(--cyan) 60%, #1b8f7c 100%);
+    box-shadow: 0 0 14px rgba(94,234,212,0.65), 0 0 2px #fff;
+    transition: left 260ms cubic-bezier(.4,.2,.2,1), top 260ms cubic-bezier(.4,.2,.2,1);
+    z-index: 25;
+  }
+  #dg-app .slip-badge {
+    position: absolute; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+    color: var(--coral); background: rgba(255,107,91,0.12); border: 1px solid rgba(255,107,91,0.5);
+    padding: 2px 6px; border-radius: 3px; opacity: 0; transition: opacity 180ms ease; z-index: 6; white-space: nowrap;
+  }
+
+  /* ---- side panel ---- */
+  #dg-app .side { display: flex; flex-direction: column; gap: 10px; }
+  #dg-app .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px 10px; }
+  #dg-app .card h3 {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-dim); margin: 0 0 8px; font-weight: 500;
+  }
+  #dg-app .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+  #dg-app .stat { font-family: var(--mono); }
+  #dg-app .stat .v { font-size: 16px; color: var(--amber); font-weight: 600; }
+  #dg-app .stat .l { font-size: 9.5px; color: var(--ink-dim); letter-spacing: 0.06em; margin-top: 3px; text-transform: uppercase; }
+
+  #dg-app .curve-wrap { position: relative; }
+  #dg-app svg.curve { width: 100%; height: 46px; display: block; }
+  #dg-app .curve-note { font-family: var(--mono); font-size: 9.5px; color: var(--ink-dim); margin-top: 6px; }
+
+  #dg-app .probs { display: flex; flex-direction: column; gap: 7px; }
+  #dg-app .prob-row { display: grid; grid-template-columns: 22px 1fr 42px; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11px; }
+  #dg-app .prob-row .dir { color: var(--ink-dim); }
+  #dg-app .prob-bar-track { height: 7px; background: var(--panel-2); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+  #dg-app .prob-bar-fill { height: 100%; background: linear-gradient(90deg, var(--amber-dim), var(--amber)); width: 0%; transition: width 200ms ease; }
+  #dg-app .prob-row .pct { text-align: right; color: var(--ink-dim); }
+  #dg-app .prob-row.chosen .pct { color: var(--cyan); }
+  #dg-app .prob-row.chosen .dir { color: var(--cyan); }
+
+  #dg-app .controls { display: flex; flex-direction: column; gap: 8px; }
+  #dg-app .btn-row { display: flex; gap: 8px; }
+  #dg-app .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+  }
+  #dg-app .toggle-row label { line-height: 1.4; cursor: pointer; }
+  #dg-app .toggle-row label span { color: var(--ink-dim); opacity: 0.8; }
+  #dg-app .toggle-row input[type=checkbox] { accent-color: var(--amber); width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+  #dg-app button {
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase;
+    background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+    padding: 9px 12px; cursor: pointer; transition: all 140ms ease; flex: 1;
+  }
+  #dg-app button:hover { border-color: var(--amber-dim); color: var(--amber); }
+  #dg-app button.primary { background: var(--amber); color: #1a1400; border-color: var(--amber); font-weight: 600; }
+  #dg-app button.primary:hover { color: #1a1400; filter: brightness(1.08); }
+  #dg-app button.primary.playing { background: var(--coral); border-color: var(--coral); color: #2a0d08; }
+
+  #dg-app .slider-row { display: flex; flex-direction: column; gap: 4px; }
+  #dg-app .slider-row label { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); display: flex; justify-content: space-between; }
+  #dg-app .slider-row label b { color: var(--amber); font-weight: 500; }
+  #dg-app input[type=range] { width: 100%; accent-color: var(--amber); }
+
+  #dg-app .note { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); line-height: 1.6; }
+  #dg-app .note b { color: var(--cyan); }
+  #dg-app .legend { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--mono); font-size: 10px; color: var(--ink-dim); margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  #dg-app .legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  #dg-app .toast {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    background: #0d1319ee; border: 1px solid var(--amber-dim); color: var(--amber);
+    font-family: var(--mono); font-size: 11px; padding: 6px 12px; border-radius: 6px;
+    opacity: 0; transition: opacity 300ms ease; pointer-events: none; z-index: 30; white-space: nowrap;
+  }
+</style>
+
+<div class="hdr">
+  <div>
+    <div class="eyebrow">Ch. 3–4 · Dynamically Changing Goals of Achievement</div>
+    <h1>DG Learning, in motion</h1>
+  </div>
+  <div class="byline">Ronny Ashar — Brown CS Master's Thesis<br>Zorbi in a 5×5 stochastic grid-world</div>
+</div>
+
+<div class="layout">
+
+  <div class="grid-panel">
+    <div class="grid-caption">
+      <span>small number in each cell = DG(s,a*,g), the learned distance-to-goal estimate</span>
+      <span class="tag" id="dg-goal-label">goal = 12</span>
+    </div>
+    <div class="stage">
+      <div class="toast" id="dg-toast"></div>
+      <div class="grid10" id="dg-grid"></div>
+      <svg class="overlay-svg" id="dg-svg" viewBox="0 0 340 340" style="top:0;left:0;">
+        <defs>
+          <marker id="dg-arrow-dashed" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6" fill="none" stroke="#7d8b98" stroke-width="1.4"/>
+          </marker>
+          <marker id="dg-arrow-solid" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6" fill="none" stroke="#ff6b5b" stroke-width="1.6"/>
+          </marker>
+        </defs>
+        <line id="dg-intended-line" x1="0" y1="0" x2="0" y2="0" stroke="#7d8b98" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#dg-arrow-dashed)" opacity="0"/>
+        <line id="dg-actual-line" x1="0" y1="0" x2="0" y2="0" stroke="#ff6b5b" stroke-width="2" marker-end="url(#dg-arrow-solid)" opacity="0"/>
+        <line id="dg-prob-N" x1="0" y1="0" x2="0" y2="0" stroke="#f2c14e" stroke-linecap="round" opacity="0"/>
+        <line id="dg-prob-S" x1="0" y1="0" x2="0" y2="0" stroke="#f2c14e" stroke-linecap="round" opacity="0"/>
+        <line id="dg-prob-E" x1="0" y1="0" x2="0" y2="0" stroke="#f2c14e" stroke-linecap="round" opacity="0"/>
+        <line id="dg-prob-W" x1="0" y1="0" x2="0" y2="0" stroke="#f2c14e" stroke-linecap="round" opacity="0"/>
+      </svg>
+      <div class="agent" id="dg-agent"></div>
+      <div class="slip-badge" id="dg-slip">slipped</div>
+      <div class="stage-dim" id="dg-dim"></div>
+      <div class="prob-overlay" id="dg-prob-overlay">
+        <div class="po-grid">
+          <div class="po-cell po-n" id="po-N"><span class="po-arrow">↑</span><span class="po-dg">--</span><span class="po-pct">--</span></div>
+          <div class="po-cell po-w" id="po-W"><span class="po-arrow">←</span><span class="po-dg">--</span><span class="po-pct">--</span></div>
+          <div class="po-center" id="po-center">·</div>
+          <div class="po-cell po-e" id="po-E"><span class="po-arrow">→</span><span class="po-dg">--</span><span class="po-pct">--</span></div>
+          <div class="po-cell po-s" id="po-S"><span class="po-arrow">↓</span><span class="po-dg">--</span><span class="po-pct">--</span></div>
+        </div>
+      </div>
+      <div class="calc-overlay" id="dg-calc-overlay">
+        <div class="calc-line calc-formula">DG(s,a) ← (1−α)·DG(s,a) + α·(1 + min DG(s′,a′))</div>
+        <div class="calc-line calc-sub" id="calc-sub">—</div>
+        <div class="calc-line calc-result" id="calc-result">—</div>
+      </div>
+    </div>
+    <div class="legend">
+      <div><span class="sw" style="background:#f2c14e"></span>policy arrow = argmin DG(s,a,g) · dot = no signal yet</div>
+      <div><span class="sw" style="background:#f3a6ac"></span>warmer pink = closer to goal</div>
+      <div><span class="sw" style="background:#5eead4"></span>Zorbi (agent)</div>
+      <div><span class="sw" style="background:#ff6b5b"></span>stochastic slip — intended ≠ actual</div>
+      <div style="width:100%;margin-top:2px;">popup on current cell: <b style="color:#f2c14e">DG(s,a,g)</b> value per direction (smaller = closer to goal), probability below it · cyan = greedy pick · coral = explored a lower-probability action instead</div>
+      <div style="width:100%;">click any cell to relocate the goal — a new dynamically changing goal, per §3</div>
+      <div style="width:100%;">below it: the DG update equation with this step's actual numbers substituted in</div>
+    </div>
+  </div>
+
+  <div class="side">
+
+    <div class="card">
+      <h3>Run</h3>
+      <div class="stat-row">
+        <div class="stat"><div class="v" id="dg-steps">0</div><div class="l">steps</div></div>
+        <div class="stat"><div class="v" id="dg-goals">0</div><div class="l">goals reached</div></div>
+        <div class="stat"><div class="v" id="dg-perf">0.000</div><div class="l">performance factor</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Running curve — goals per tick</h3>
+      <div class="curve-wrap">
+        <svg class="curve" id="dg-curve" viewBox="0 0 300 84" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="curve-note">bucketed every 200 steps, à la Gaea's running-curve window (§3.2)</div>
+    </div>
+
+    <div class="card">
+      <h3>Boltzmann action selection — current state</h3>
+      <div class="probs" id="dg-probs"></div>
+    </div>
+
+    <div class="card controls">
+      <h3>Playback</h3>
+      <div class="btn-row">
+        <button class="primary" id="dg-play">▶ Play</button>
+        <button id="dg-step">Step</button>
+        <button id="dg-reset">Reset</button>
+      </div>
+      <div class="toggle-row">
+        <label for="dg-overlay-toggle">Overlay mode <span>— show pop-ups during play, not just when paused</span></label>
+        <input type="checkbox" id="dg-overlay-toggle">
+      </div>
+      <div class="slider-row">
+        <label>Slow motion <b id="dg-speed-label">600 ms/step</b></label>
+        <input type="range" id="dg-speed" min="80" max="1800" step="20" value="600">
+      </div>
+      <div class="slider-row">
+        <label>Temperature T <b id="dg-temp-label">0.10</b></label>
+        <input type="range" id="dg-temp" min="5" max="100" step="1" value="10">
+      </div>
+      <div class="slider-row">
+        <label>Learning rate α <b id="dg-alpha-label">0.40</b></label>
+        <input type="range" id="dg-alpha" min="5" max="95" step="5" value="40">
+      </div>
+      <div class="slider-row">
+        <label>trans_prob <b id="dg-tp-label">0.20</b></label>
+        <input type="range" id="dg-tp" min="5" max="95" step="5" value="20">
+      </div>
+      <div class="note">
+        Update: <b>DG(s,a) ← (1−α)DG(s,a) + α(1 + min DG(s′,a′))</b><br>
+        Select a with prob. ∝ exp((DGmax(s)−DG(s,a))/T) — lower DG (shorter expected distance) is favored, but never certain.
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+  const N = 5, S = N*N;
+  const ACTIONS = ['N','S','E','W'];
+  const ARROW = {N:'↑', S:'↓', E:'→', W:'←'};
+  const DELTA = {N:[-1,0], S:[1,0], E:[0,1], W:[0,-1]};
+  const STAGE = 340;
+  const CELL = STAGE/N;
+
+  const root = document.getElementById('dg-app');
+  const $ = sel => root.querySelector(sel);
+
+  // ---- state ----
+  let DG = new Float64Array(S*4);
+  let goal = 12;
+  let agent = randState(true);
+  let steps = 0, goals = 0;
+  let bucketSteps = 0, bucketGoals = 0;
+  let curveData = []; // {x: stepIndex, rate}
+  let playing = false;
+  let overlayModeOn = false;
+  let speed = 600, T = 0.10, alpha = 0.40, transProb = 0.20;
+  let cellEls = [];
+
+  function idx(s,a){ return s*4+a; }
+  function rc(s){ return [Math.floor(s/N), s%N]; }
+  function stOf(r,c){ return r*N+c; }
+  function randState(avoidGoal){
+    let s;
+    do { s = Math.floor(Math.random()*S); } while(avoidGoal && s===goal);
+    return s;
+  }
+
+  function computeExpected(s, a){
+    const [r,c] = rc(s); const [dr,dc] = DELTA[a];
+    const nr = r+dr, nc = c+dc;
+    if (nr<0||nr>=N||nc<0||nc>=N) return s; // futile: wall/boundary
+    return stOf(nr,nc);
+  }
+  function neighborsOfExpected(expected){
+    const [r,c] = rc(expected);
+    return ACTIONS.map(a=>{
+      const [dr,dc]=DELTA[a]; const nr=r+dr, nc=c+dc;
+      if (nr<0||nr>=N||nc<0||nc>=N) return expected;
+      return stOf(nr,nc);
+    });
+  }
+  function sampleTransition(expected){
+    if (Math.random() < transProb) return expected;
+    const nbrs = neighborsOfExpected(expected);
+    return nbrs[Math.floor(Math.random()*4)];
+  }
+
+  function boltzmannProbs(s){
+    const qs = [0,1,2,3].map(a=>DG[idx(s,a)]);
+    const dgMax = Math.max.apply(null, qs);
+    const zs = qs.map(q=>(dgMax-q)/Math.max(T,0.02));
+    const maxZ = Math.max.apply(null, zs);
+    const exps = zs.map(z=>Math.exp(z-maxZ));
+    const sum = exps.reduce((a,b)=>a+b,0);
+    return exps.map(e=>e/sum);
+  }
+  function sampleAction(probs){
+    let r = Math.random(), cum = 0;
+    for (let a=0;a<4;a++){ cum += probs[a]; if (r<=cum) return a; }
+    return 3;
+  }
+  function policyAction(s){
+    let best=0, bv=DG[idx(s,0)], worst=bv;
+    for (let a=1;a<4;a++){ const v=DG[idx(s,a)]; if (v<bv){bv=v; best=a;} if (v>worst) worst=v; }
+    if (worst-bv < 1e-9) return null; // no signal yet — all four tied
+    return best;
+  }
+  function distEstimate(s){
+    if (s===goal) return 0;
+    let m = DG[idx(s,0)];
+    for (let a=1;a<4;a++) m = Math.min(m, DG[idx(s,a)]);
+    return m;
+  }
+
+  // ---- DOM build ----
+  const gridEl = $('#dg-grid');
+  function buildGrid(){
+    gridEl.innerHTML = '';
+    cellEls = [];
+    for (let s=0;s<S;s++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.state = s;
+      const idxLabel = document.createElement('div');
+      idxLabel.className = 'dgval'; idxLabel.textContent = '';
+      const arrow = document.createElement('div');
+      arrow.className = 'arrow';
+      cell.appendChild(idxLabel);
+      cell.appendChild(arrow);
+      cell.addEventListener('click', ()=> setGoal(s));
+      gridEl.appendChild(cell);
+      cellEls.push(cell);
+    }
+  }
+  buildGrid();
+
+  function setGoal(s){
+    if (s===goal) return;
+    goal = s;
+    DG.fill(0);
+    steps=0; goals=0; bucketSteps=0; bucketGoals=0; curveData=[];
+    if (agent===goal) agent = randState(true);
+    hideLines();
+    $('#dg-slip').style.opacity = 0;
+    showToast('goal moved to state '+s+' — Zorbi relearns from scratch');
+    renderAll();
+  }
+
+  function showToast(msg){
+    const t = $('#dg-toast');
+    t.textContent = msg;
+    t.style.opacity = 1;
+    clearTimeout(t._h);
+    t._h = setTimeout(()=>{ t.style.opacity = 0; }, 1600);
+  }
+
+  function heatColor(dist){
+    const norm = Math.min(1, dist/22);
+    const alphaC = 0.62*(1-norm) + 0.04;
+    return `rgba(243,166,172,${alphaC.toFixed(3)})`;
+  }
+
+  function renderGrid(){
+    for (let s=0;s<S;s++){
+      const cell = cellEls[s];
+      const isGoal = s===goal;
+      cell.classList.toggle('goal', isGoal);
+      cell.classList.toggle('current', s===agent);
+      const arrowEl = cell.querySelector('.arrow');
+      const dgEl = cell.querySelector('.dgval');
+      if (isGoal){
+        arrowEl.textContent=''; cell.style.background=''; dgEl.textContent='0';
+      } else {
+        const a = policyAction(s);
+        if (a===null){
+          arrowEl.textContent='·'; arrowEl.style.opacity='0.22'; dgEl.textContent='';
+          cell.style.background = 'rgba(16,22,29,0.9)';
+        } else {
+          arrowEl.textContent = ARROW[ACTIONS[a]]; arrowEl.style.opacity='0.55';
+          const d = distEstimate(s);
+          dgEl.textContent = d.toFixed(1);
+          cell.style.background = heatColor(d);
+        }
+      }
+    }
+  }
+
+  function agentPos(s){
+    const [r,c] = rc(s);
+    return { left: c*CELL + (CELL-26)/2, top: r*CELL + (CELL-26)/2 };
+  }
+  function renderAgent(){
+    const p = agentPos(agent);
+    const el = $('#dg-agent');
+    el.style.left = p.left+'px';
+    el.style.top = p.top+'px';
+  }
+
+  function cellCenter(s){
+    const [r,c] = rc(s);
+    return { x: c*CELL + CELL/2, y: r*CELL + CELL/2 };
+  }
+
+  function renderStats(){
+    $('#dg-steps').textContent = steps;
+    $('#dg-goals').textContent = goals;
+    $('#dg-perf').textContent = steps>0 ? (goals/steps).toFixed(4) : '0.0000';
+    $('#dg-goal-label').textContent = 'goal = '+goal;
+  }
+
+  function renderCurve(){
+    const svg = $('#dg-curve');
+    svg.innerHTML = '';
+    if (curveData.length < 2){
+      if (curveData.length===0) return;
+    }
+    const w=300, h=84, pad=6;
+    const maxRate = Math.max(0.02, ...curveData.map(d=>d.rate));
+    const n = curveData.length;
+    const stepX = n>1 ? (w-2*pad)/(n-1) : 0;
+    let pts = curveData.map((d,i)=>{
+      const x = pad + i*stepX;
+      const y = h-pad - (d.rate/maxRate)*(h-2*pad);
+      return x+','+y;
+    }).join(' ');
+    const ns = 'http://www.w3.org/2000/svg';
+    const grid = document.createElementNS(ns,'line');
+    grid.setAttribute('x1',pad); grid.setAttribute('x2',w-pad);
+    grid.setAttribute('y1',h-pad); grid.setAttribute('y2',h-pad);
+    grid.setAttribute('stroke','#1f2b35'); grid.setAttribute('stroke-width','1');
+    svg.appendChild(grid);
+    if (n>=2){
+      const poly = document.createElementNS(ns,'polyline');
+      poly.setAttribute('points', pts);
+      poly.setAttribute('fill','none');
+      poly.setAttribute('stroke','#f2c14e');
+      poly.setAttribute('stroke-width','1.8');
+      svg.appendChild(poly);
+    }
+    if (n>=1){
+      const last = curveData[n-1];
+      const cx = pad + (n-1)*stepX, cy = h-pad-(last.rate/maxRate)*(h-2*pad);
+      const dot = document.createElementNS(ns,'circle');
+      dot.setAttribute('cx',cx); dot.setAttribute('cy',cy); dot.setAttribute('r',2.6);
+      dot.setAttribute('fill','#5eead4');
+      svg.appendChild(dot);
+    }
+  }
+
+  function renderProbs(probs, chosen){
+    const wrap = $('#dg-probs');
+    wrap.innerHTML = '';
+    ACTIONS.forEach((a,i)=>{
+      const row = document.createElement('div');
+      row.className = 'prob-row' + (i===chosen ? ' chosen' : '');
+      row.innerHTML = `<div class="dir">${ARROW[a]}</div>
+        <div class="prob-bar-track"><div class="prob-bar-fill" style="width:${(probs[i]*100).toFixed(1)}%"></div></div>
+        <div class="pct">${(probs[i]*100).toFixed(1)}%</div>`;
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderAll(){
+    renderGrid(); renderAgent(); renderStats(); renderCurve();
+  }
+
+  // ---- SVG intended/actual arrow helpers ----
+  function setLine(el, from, to, opacity){
+    el.setAttribute('x1', from.x); el.setAttribute('y1', from.y);
+    el.setAttribute('x2', to.x); el.setAttribute('y2', to.y);
+    el.setAttribute('opacity', opacity);
+  }
+  function hideLines(){
+    $('#dg-intended-line').setAttribute('opacity', 0);
+    $('#dg-actual-line').setAttribute('opacity', 0);
+    ACTIONS.forEach(dir => $('#dg-prob-'+dir).setAttribute('opacity', 0));
+    hideProbOverlay();
+  }
+
+  function hideProbOverlay(){
+    $('#dg-dim').classList.remove('show');
+    $('#dg-prob-overlay').classList.remove('show');
+    $('#dg-calc-overlay').classList.remove('show');
+  }
+
+  let popup1Rect = {left: 0, top: 0, size: 192};
+
+  function showProbOverlay(s, probs, chosen, greedy){
+    const center = cellCenter(s);
+    const size = 148;
+    const left = Math.min(Math.max(center.x - size/2, 0), STAGE-size);
+    const top = Math.min(Math.max(center.y - size/2, 0), STAGE-size);
+    popup1Rect = {left, top, size};
+    const card = $('#dg-prob-overlay');
+    card.style.left = left+'px';
+    card.style.top = top+'px';
+
+    ACTIONS.forEach((dir,i)=>{
+      const cell = $('#po-'+dir);
+      const p = probs[i];
+      const dgVal = DG[idx(s,i)];
+      cell.querySelector('.po-dg').textContent = dgVal.toFixed(2);
+      cell.querySelector('.po-pct').textContent = Math.round(p*100)+'%';
+      cell.style.background = `rgba(242,193,78,${(0.10+p*0.55).toFixed(3)})`;
+      cell.style.border = '1px solid rgba(242,193,78,0.22)';
+      cell.style.color = '#d9e2ea';
+      if (i===chosen && i===greedy){
+        cell.style.background = 'rgba(94,234,212,0.30)'; cell.style.border = '1px solid #5eead4'; cell.style.color = '#eafffb';
+      } else if (i===chosen && i!==greedy){
+        cell.style.background = 'rgba(255,107,91,0.30)'; cell.style.border = '1px solid #ff6b5b'; cell.style.color = '#fff0ee';
+      } else if (i===greedy){
+        cell.style.border = '1px solid #fff3d6';
+      }
+    });
+    const centerEl = $('#po-center');
+    const chosenColor = (chosen===greedy) ? '#5eead4' : '#ff6b5b';
+    centerEl.innerHTML = `<span>${ARROW[ACTIONS[chosen]]}</span><span class="po-clabel">${chosen===greedy ? 'greedy pick' : 'exploring'}</span>`;
+    centerEl.style.color = chosenColor;
+
+    $('#dg-dim').classList.add('show');
+    card.classList.add('show');
+  }
+
+  function showCalcOverlay(s, a, sPrime, oldVal, minNext, newVal){
+    const calcW = 300, gap = 8;
+    const estH = 88;
+    let left = Math.min(Math.max((popup1Rect.left + popup1Rect.size/2) - calcW/2, 0), STAGE-calcW);
+    let top = popup1Rect.top + popup1Rect.size + gap;
+    if (top + estH > STAGE) top = Math.max(0, popup1Rect.top - estH - gap);
+
+    const card = $('#dg-calc-overlay');
+    card.style.left = left+'px';
+    card.style.top = top+'px';
+
+    const a1 = (1-alpha).toFixed(2), a2 = alpha.toFixed(2);
+    const term1 = (1-alpha)*oldVal, term2 = alpha*(1+minNext);
+    const dir = ARROW[ACTIONS[a]];
+
+    $('#calc-sub').textContent =
+      `DG(${s},${dir}) ← (1−${a2})·${oldVal.toFixed(2)} + ${a2}·(1 + ${minNext.toFixed(2)})`;
+
+    const delta = newVal - oldVal;
+    const deltaTxt = (delta>=0?'+':'') + delta.toFixed(2);
+    const deltaClass = delta<0 ? 'arrow-down' : (delta>0 ? 'arrow-up' : '');
+    $('#calc-result').innerHTML =
+      `= ${term1.toFixed(2)} + ${term2.toFixed(2)} = <span class="${deltaClass}">${newVal.toFixed(2)}</span> <span style="color:var(--ink-dim);font-weight:400;font-size:11px;">(${deltaTxt})</span>`;
+
+    card.classList.add('show');
+  }
+
+  function showCompass(s, probs, chosen, greedy){
+    const center = cellCenter(s);
+    ACTIONS.forEach((dir,i)=>{
+      const [dr,dc] = DELTA[dir];
+      const p = probs[i];
+      const len = 8 + p*40;
+      const x2 = center.x + dc*len, y2 = center.y + dr*len;
+      const el = $('#dg-prob-'+dir);
+      el.setAttribute('x1', center.x); el.setAttribute('y1', center.y);
+      el.setAttribute('x2', x2); el.setAttribute('y2', y2);
+      el.setAttribute('stroke-width', 2 + p*11);
+      let color = '#f2c14e', op = 0.55 + p*0.3;
+      if (i===chosen && i===greedy){ color = '#5eead4'; op = 0.95; }
+      else if (i===chosen && i!==greedy){ color = '#ff6b5b'; op = 0.95; }
+      else if (i===greedy){ color = '#fff3d6'; op = 0.85; }
+      el.setAttribute('stroke', color);
+      el.setAttribute('opacity', op);
+    });
+  }
+
+  function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+
+  async function playStep(){
+    hideLines();
+    $('#dg-slip').style.opacity = 0;
+
+    const showOv = overlayModeOn || !playing;
+
+    const s = agent;
+    const probs = boltzmannProbs(s);
+    const a = sampleAction(probs);
+    const greedy = probs.indexOf(Math.max.apply(null, probs));
+    renderProbs(probs, a);
+    if (showOv){
+      showCompass(s, probs, a, greedy);
+      showProbOverlay(s, probs, a, greedy);
+    }
+    if (a !== greedy) showToast('exploring: picked '+ACTIONS[a]+' ('+(probs[a]*100).toFixed(0)+'%) over top choice '+ACTIONS[greedy]+' ('+(probs[greedy]*100).toFixed(0)+'%)');
+
+    const intended = computeExpected(s, ACTIONS[a]);
+    const from = cellCenter(s), to = cellCenter(intended);
+    const shrink = (p1,p2,f)=>({x:p1.x+(p2.x-p1.x)*f, y:p1.y+(p2.y-p1.y)*f});
+    if (showOv) setLine($('#dg-intended-line'), shrink(from,to,0.25), shrink(from,to,0.82), 0.9);
+
+    await sleep(speed*0.4);
+
+    const sPrime = sampleTransition(intended);
+    const slipped = sPrime !== intended;
+
+    if (slipped && showOv){
+      const to2 = cellCenter(sPrime);
+      setLine($('#dg-actual-line'), shrink(from,to2,0.25), shrink(from,to2,0.82), 0.95);
+      const badge = $('#dg-slip');
+      const p = cellCenter(sPrime);
+      badge.style.left = (p.x+18)+'px'; badge.style.top = (p.y-6)+'px';
+      badge.style.opacity = 1;
+    }
+
+    // DG update
+    const minNext = (sPrime===goal) ? 0 : (()=>{
+      let m = DG[idx(sPrime,0)];
+      for (let aa=1; aa<4; aa++) m = Math.min(m, DG[idx(sPrime,aa)]);
+      return m;
+    })();
+    const id = idx(s,a);
+    const oldVal = DG[id];
+    DG[id] = (1-alpha)*oldVal + alpha*(1 + minNext);
+    if (showOv) showCalcOverlay(s, a, sPrime, oldVal, minNext, DG[id]);
+
+    steps++; bucketSteps++;
+    let reachedGoal = false;
+    if (sPrime===goal){ goals++; bucketGoals++; reachedGoal = true; }
+
+    agent = sPrime;
+    renderAgent();
+    renderGrid();
+    renderStats();
+
+    await sleep(speed*0.6);
+
+    if (!showOv && !playing){
+      // paused mid-step: this step never got its overlay shown — show it now
+      showCompass(s, probs, a, greedy);
+      showProbOverlay(s, probs, a, greedy);
+      showCalcOverlay(s, a, sPrime, oldVal, minNext, DG[id]);
+      if (slipped){
+        const to2 = cellCenter(sPrime);
+        setLine($('#dg-actual-line'), shrink(from,to2,0.25), shrink(from,to2,0.82), 0.95);
+        const badge = $('#dg-slip');
+        const p = cellCenter(sPrime);
+        badge.style.left = (p.x+18)+'px'; badge.style.top = (p.y-6)+'px';
+        badge.style.opacity = 1;
+      } else {
+        setLine($('#dg-intended-line'), shrink(from,to,0.25), shrink(from,to,0.82), 0.9);
+      }
+    }
+
+    if (bucketSteps >= 200){
+      curveData.push({rate: bucketGoals/bucketSteps});
+      if (curveData.length > 60) curveData.shift();
+      bucketSteps = 0; bucketGoals = 0;
+      renderCurve();
+    }
+
+    if (reachedGoal){
+      showToast('goal reached! Zorbi teleports to a new start');
+      await sleep(speed*0.5);
+      agent = randState(true);
+      renderAgent();
+      renderGrid();
+    }
+  }
+
+  let loopHandle = null;
+  async function loop(){
+    while (playing){
+      await playStep();
+    }
+  }
+
+  function setPlaying(v){
+    playing = v;
+    const btn = $('#dg-play');
+    btn.textContent = playing ? '⏸ Pause' : '▶ Play';
+    btn.classList.toggle('playing', playing);
+    if (playing) loop();
+  }
+
+  // ---- controls ----
+  $('#dg-play').addEventListener('click', ()=> setPlaying(!playing));
+  $('#dg-step').addEventListener('click', ()=>{ if (!playing) playStep(); });
+  $('#dg-overlay-toggle').addEventListener('change', e=>{ overlayModeOn = e.target.checked; });
+  $('#dg-reset').addEventListener('click', ()=>{
+    setPlaying(false);
+    DG.fill(0);
+    steps=0; goals=0; bucketSteps=0; bucketGoals=0; curveData=[];
+    agent = randState(true);
+    hideLines();
+    showToast('Zorbi resets — DG values cleared');
+    renderAll();
+  });
+  $('#dg-speed').addEventListener('input', e=>{
+    speed = +e.target.value;
+    $('#dg-speed-label').textContent = speed+' ms/step';
+  });
+  $('#dg-temp').addEventListener('input', e=>{
+    T = (+e.target.value)/100;
+    $('#dg-temp-label').textContent = T.toFixed(2);
+  });
+  $('#dg-alpha').addEventListener('input', e=>{
+    alpha = (+e.target.value)/100;
+    $('#dg-alpha-label').textContent = alpha.toFixed(2);
+  });
+  $('#dg-tp').addEventListener('input', e=>{
+    transProb = (+e.target.value)/100;
+    $('#dg-tp-label').textContent = transProb.toFixed(2);
+  });
+
+  renderAll();
+  renderProbs(boltzmannProbs(agent), null);
+})();
+</script>
